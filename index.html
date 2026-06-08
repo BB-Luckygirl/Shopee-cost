@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>คำนวณต้นทุนรายสัปดาห์ - Shopee</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{ --orange:#ee4d2d; --orange-d:#d73211; --bg:#f6f7f9; --line:#e6e8eb; --txt:#222; --muted:#7a8089; }
+  *{ box-sizing:border-box; }
+  body{ font-family:"Segoe UI",Tahoma,"Sarabun",sans-serif; margin:0; background:var(--bg); color:var(--txt); }
+  header{ background:var(--orange); color:#fff; padding:18px 24px; }
+  header h1{ margin:0; font-size:20px; }
+  header p{ margin:4px 0 0; font-size:13px; opacity:.92; }
+  .wrap{ max-width:1150px; margin:0 auto; padding:20px 24px 60px; }
+  .drops{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  @media(max-width:820px){ .drops{ grid-template-columns:1fr; } }
+  .drop{ background:#fff; border:2px dashed var(--line); border-radius:12px; padding:20px; text-align:center; cursor:pointer; transition:.15s; }
+  .drop:hover{ border-color:var(--orange); }
+  .drop.over{ border-color:var(--orange); background:#fff6f3; }
+  .drop.done{ border-style:solid; border-color:#2bb673; background:#f3fbf6; }
+  .drop .ico{ font-size:28px; }
+  .drop .title{ font-weight:600; margin:8px 0 4px; }
+  .drop .tag{ display:inline-block; font-size:10px; padding:1px 7px; border-radius:10px; background:#eef0f2; color:var(--muted); margin-left:4px; vertical-align:middle; }
+  .drop .sub{ font-size:12px; color:var(--muted); }
+  .drop .fname{ font-size:13px; color:#2bb673; font-weight:600; margin-top:8px; word-break:break-all; }
+  .panel{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-top:14px; }
+  .panel h3{ margin:0 0 10px; font-size:14px; }
+  .frow{ display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:13px; }
+  .frow label{ display:flex; flex-direction:column; gap:4px; color:var(--muted); }
+  select,input[type=text]{ padding:7px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; min-width:170px; background:#fff; }
+  .radio{ display:flex; gap:14px; align-items:center; }
+  .radio span{ display:flex; gap:5px; align-items:center; color:var(--txt); }
+  .bar{ margin-top:18px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  button{ background:var(--orange); color:#fff; border:0; border-radius:8px; padding:11px 22px; font-size:15px; font-weight:600; cursor:pointer; }
+  button:hover{ background:var(--orange-d); }
+  button:disabled{ background:#c9ccd1; cursor:not-allowed; }
+  button.ghost{ background:#fff; color:var(--orange); border:1.5px solid var(--orange); }
+  button.sm{ padding:6px 12px; font-size:12px; }
+  .opt{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .pill{ display:inline-block; background:#fff1ec; color:var(--orange-d); border:1px solid #ffd5c7; border-radius:20px; padding:4px 12px; font-size:13px; font-weight:600; }
+  .modebar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; margin-top:6px; }
+  .badge{ display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; }
+  .badge.team{ background:#e7f3ff; color:#1d6fd1; border:1px solid #b9dcff; }
+  .badge.local{ background:#eef0f2; color:var(--muted); border:1px solid var(--line); }
+  .cards{ display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:18px; }
+  @media(max-width:820px){ .cards{ grid-template-columns:repeat(2,1fr); } }
+  .card{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .k{ font-size:12px; color:var(--muted); }
+  .card .v{ font-size:22px; font-weight:700; margin-top:4px; }
+  .card.accent .v{ color:var(--orange); }
+  .card.cost .v{ color:#2563eb; }
+  .card.warn{ background:#fff8ec; border-color:#f3d58a; }
+  .card.warn .v{ color:#b8860b; }
+  .note{ background:#fff8ec; border:1px solid #f3d58a; color:#7a5c00; border-radius:10px; padding:12px 14px; font-size:13px; margin-top:16px; line-height:1.55; }
+  .err{ background:#fdecea; border:1px solid #f5b5ad; color:#a11; border-radius:10px; padding:12px 14px; font-size:14px; margin-top:16px; }
+  .tablewrap{ margin-top:18px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:auto; max-height:560px; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; }
+  th,td{ padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th{ position:sticky; top:0; background:#fafbfc; font-weight:600; z-index:1; }
+  td.num,th.num{ text-align:right; font-variant-numeric:tabular-nums; }
+  td.nocost{ color:#b8860b; }
+  tr:hover td{ background:#fff6f3; }
+  .hidden{ display:none; }
+  .muted{ color:var(--muted); font-size:12px; margin-top:6px; }
+  .hsec{ margin-top:34px; }
+  .hsec h2{ font-size:17px; margin:0 0 4px; }
+  .month{ background:#fff; border:1px solid var(--line); border-radius:12px; margin-top:14px; overflow:hidden; }
+  .month .mhead{ display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#fafbfc; border-bottom:1px solid var(--line); }
+  .month .mhead .mt{ font-weight:700; }
+  .month .mhead .ms{ font-size:12px; color:var(--muted); }
+  .mtotal td{ font-weight:700; background:#fbfcfd; }
+</style>
+</head>
+<body>
+<header>
+  <h1>คำนวณต้นทุนรายสัปดาห์ — Shopee</h1>
+  <p>ลากไฟล์ Excel เข้าไป ระบบจับคู่คำสั่งซื้อที่ได้รับเงินจริง คำนวณต้นทุน และเก็บประวัติยอดรวมรายเดือนให้</p>
+</header>
+<div class="wrap">
+
+  <div class="drops">
+    <div class="drop" id="dropTransfer">
+      <div class="ico">💰</div>
+      <div class="title">ไฟล์โอนเงินแล้ว</div>
+      <div class="sub">รายงานการโอนเงิน (มีชีท Income)</div>
+      <div class="fname" id="nameTransfer"></div>
+    </div>
+    <div class="drop" id="dropOrders">
+      <div class="ico">📦</div>
+      <div class="title">ไฟล์คำสั่งซื้อทั้งหมด</div>
+      <div class="sub">ไฟล์ที่มีคอลัมน์ราคาตั้งต้น</div>
+      <div class="fname" id="nameOrders"></div>
+    </div>
+    <div class="drop" id="dropCost">
+      <div class="ico">🏷️</div>
+      <div class="title">ไฟล์ต้นทุน<span class="tag">ไม่บังคับ</span></div>
+      <div class="sub">ตารางจับคู่ ราคาตั้งต้น → ต้นทุน</div>
+      <div class="fname" id="nameCost"></div>
+    </div>
+  </div>
+  <div class="muted">เคล็ดลับ: ไม่ต้องกังวลว่าลากไฟล์โอนเงิน/คำสั่งซื้อผิดช่อง ระบบจะตรวจสอบและสลับให้อัตโนมัติ · ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ของคุณ ไม่ได้อัปโหลดขึ้นเซิร์ฟเวอร์</div>
+
+  <div class="panel hidden" id="costPanel">
+    <h3>🏷️ ตั้งค่าการจับคู่ต้นทุน</h3>
+    <div class="frow">
+      <label>คอลัมน์ราคาตั้งต้น (ใช้จับคู่)
+        <select id="selKey"></select>
+      </label>
+      <label>คอลัมน์ต้นทุน
+        <select id="selCost"></select>
+      </label>
+      <label>ต้นทุนในไฟล์เป็น
+        <div class="radio" style="margin-top:4px">
+          <span><input type="radio" name="costmode" value="unit" checked id="cmUnit"><label for="cmUnit" style="flex-direction:row;color:var(--txt)">ต่อชิ้น (× จำนวน)</label></span>
+          <span><input type="radio" name="costmode" value="row" id="cmRow"><label for="cmRow" style="flex-direction:row;color:var(--txt)">รวมต่อรายการ</label></span>
+        </div>
+      </label>
+    </div>
+    <div class="muted" id="costInfo"></div>
+  </div>
+
+  <div class="bar">
+    <button id="btnRun" disabled>คำนวณ / จับคู่</button>
+    <button id="btnExport" class="ghost hidden">ดาวน์โหลดผลลัพธ์ (Excel)</button>
+    <label class="opt"><input type="checkbox" id="optAll"> ดาวน์โหลดทุกคอลัมน์จากไฟล์คำสั่งซื้อ</label>
+  </div>
+
+  <div id="errBox" class="err hidden"></div>
+  <div id="result" class="hidden">
+    <div style="margin-top:16px"><span class="pill" id="periodLine"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">โอนเงินแล้ว (คำสั่งซื้อ)</div><div class="v" id="cPaid">0</div></div>
+      <div class="card accent"><div class="k">จับคู่ได้ (รายการ)</div><div class="v" id="cMatched">0</div></div>
+      <div class="card accent"><div class="k">รวมราคาตั้งต้น (฿)</div><div class="v" id="cTotal">0</div></div>
+      <div class="card cost" id="cardCost"><div class="k">รวมต้นทุน (฿)</div><div class="v" id="cCost">—</div></div>
+      <div class="card warn"><div class="k">โอนแล้วแต่ไม่พบในไฟล์คำสั่งซื้อ</div><div class="v" id="cMiss">0</div></div>
+    </div>
+    <div id="noteBox" class="note hidden"></div>
+    <div id="costNote" class="note hidden"></div>
+    <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    <div class="muted" id="tblNote"></div>
+  </div>
+
+  <!-- ประวัติรายเดือน -->
+  <div class="hsec" id="historySec" style="display:none">
+    <h2>📅 ประวัติรายเดือน</h2>
+    <div class="modebar">
+      <span id="modeBadge" class="badge local">เฉพาะเครื่องนี้</span>
+      <span id="nameWrap" class="hidden">ชื่อของคุณ: <input type="text" id="userName" placeholder="ใส่ชื่อ" style="min-width:120px"> <button class="ghost sm" id="btnSaveName">บันทึกชื่อ</button></span>
+      <button class="ghost sm" id="btnRefresh" style="display:none">รีเฟรช</button>
+      <button class="ghost sm" id="btnClear">ล้างประวัติ (เครื่องนี้)</button>
+    </div>
+    <div class="muted" id="histHint"></div>
+    <div id="historyBody"></div>
+  </div>
+</div>
+
+<script>
+/* ===================================================================
+   ตั้งค่าประวัติรวมศูนย์ (ทีมเห็นร่วมกัน) — ไม่บังคับ
+   วาง URL ของ Google Apps Script (ลงท้าย /exec) ระหว่างเครื่องหมายคำพูดด้านล่าง
+   ถ้าเว้นว่างไว้ = เก็บประวัติเฉพาะในเบราว์เซอร์เครื่องนี้ (ออฟไลน์)
+   วิธีสร้าง URL ดูในไฟล์ "วิธีเอาขึ้นออนไลน์.txt"
+=================================================================== */
+const SHARED_URL = "";
+/* =================================================================== */
+
+const ORDER_COL="หมายเลขคำสั่งซื้อ", PRICE_COL="ราคาตั้งต้น", QTY_COL="จำนวน";
+const SHOW_COLS=[ORDER_COL,"สถานะการสั่งซื้อ","ชื่อสินค้า","ชื่อตัวเลือก",PRICE_COL,"ราคาขาย",QTY_COL];
+const HKEY="shopee_cost_history_v1", UNAME_KEY="shopee_user_name";
+const SHARED = !!(SHARED_URL && SHARED_URL.trim());
+
+let fileTransfer=null, fileOrders=null, fileCost=null, lastResult=null, costSheet=null, currentRows=[];
+
+function norm(v){ return v==null?"":String(v).trim().toUpperCase(); }
+function toNum(v){ if(v==null||v==="")return NaN; if(typeof v==="number")return v; const n=parseFloat(String(v).replace(/,/g,"")); return isNaN(n)?NaN:n; }
+function priceKey(v){ const n=toNum(v); return isNaN(n)?null:n.toFixed(2); }
+function fmt(n){ return (n||0).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function toDateStr(v){
+  if(v==null||v==="") return null;
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  const s=String(v).trim();
+  let m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/); if(m) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+  m=s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/); if(m) return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+  return s;
+}
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+
+async function readWB(file){
+  const buf=await file.arrayBuffer();
+  const wb=XLSX.read(buf,{type:"array",cellDates:true});
+  return wb.SheetNames.map(n=>({ name:n, rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}) }));
+}
+function findHeader(rows,mustHave){
+  for(let i=0;i<Math.min(rows.length,40);i++){
+    const r=(rows[i]||[]).map(c=>c==null?"":String(c).trim());
+    if(mustHave.every(m=>r.includes(m))) return { headerIdx:i, headers:r, dataRows:rows.slice(i+1) };
+  }
+  return null;
+}
+function asOrders(sheets){ for(const s of sheets){ const h=findHeader(s.rows,[ORDER_COL,PRICE_COL]); if(h) return {sheet:s.name,...h}; } return null; }
+function collectPaid(sheets){
+  const set=new Set();
+  for(const s of sheets){ const h=findHeader(s.rows,[ORDER_COL]); if(!h)continue; const oi=h.headers.indexOf(ORDER_COL);
+    for(const r of h.dataRows){ const v=norm(r[oi]); if(v) set.add(v); } }
+  return set;
+}
+function detectPeriod(sheets){
+  for(const s of sheets){ const rows=s.rows;
+    for(let i=0;i<Math.min(rows.length,20);i++){
+      const r=(rows[i]||[]).map(c=>c==null?"":String(c).trim());
+      const jf=r.indexOf("จาก"), th=r.indexOf("ถึง");
+      if(jf>=0&&th>=0){ const nr=rows[i+1]||[]; const f=toDateStr(nr[jf]), t=toDateStr(nr[th]); if(f||t) return {from:f,to:t}; }
+    }
+  }
+  return null;
+}
+function findCostHeader(sheets){
+  for(const s of sheets){ for(let i=0;i<Math.min(s.rows.length,30);i++){
+    const cells=(s.rows[i]||[]).map(c=>c==null?"":String(c).trim());
+    if(cells.filter(c=>c!=="").length>=2) return { headers:cells, dataRows:s.rows.slice(i+1) };
+  } }
+  return null;
+}
+
+function refreshRun(){ document.getElementById("btnRun").disabled=!(fileTransfer&&fileOrders); }
+function setDrop(which,file){
+  if(which==="transfer"){ fileTransfer=file; document.getElementById("nameTransfer").textContent=file.name; document.getElementById("dropTransfer").classList.add("done"); }
+  else if(which==="orders"){ fileOrders=file; document.getElementById("nameOrders").textContent=file.name; document.getElementById("dropOrders").classList.add("done"); }
+  else { fileCost=file; document.getElementById("nameCost").textContent=file.name; document.getElementById("dropCost").classList.add("done"); loadCostFile(); }
+  refreshRun();
+}
+async function loadCostFile(){
+  try{
+    const sheets=await readWB(fileCost); costSheet=findCostHeader(sheets);
+    if(!costSheet){ document.getElementById("costInfo").textContent="ไม่พบหัวตารางในไฟล์ต้นทุน"; return; }
+    const selK=document.getElementById("selKey"), selC=document.getElementById("selCost");
+    const opts=costSheet.headers.map((h,i)=>({h,i})).filter(o=>o.h!=="");
+    const mk=o=>`<option value="${o.i}">${o.h}</option>`;
+    selK.innerHTML=opts.map(mk).join(""); selC.innerHTML=opts.map(mk).join("");
+    const guess=(arr,kws)=>{ for(const o of arr){ const t=o.h.toLowerCase(); if(kws.some(k=>t.includes(k))) return o.i; } return arr[0]?arr[0].i:0; };
+    selK.value=guess(opts,["ตั้งต้น","ราคา","price"]); selC.value=guess(opts,["ต้นทุน","ทุน","cost","ซื้อ"]);
+    document.getElementById("costPanel").classList.remove("hidden");
+    document.getElementById("costInfo").textContent="พบ "+costSheet.dataRows.filter(r=>r.some(c=>c!=null)).length+" แถวในไฟล์ต้นทุน — ตรวจสอบว่าเลือกคอลัมน์ถูกต้องก่อนกดคำนวณ";
+  }catch(e){ document.getElementById("costInfo").textContent="อ่านไฟล์ต้นทุนไม่ได้: "+e.message; }
+}
+function buildCostMap(){
+  if(!costSheet) return null;
+  const ki=+document.getElementById("selKey").value, ci=+document.getElementById("selCost").value;
+  const map=new Map();
+  for(const r of costSheet.dataRows){ const k=priceKey(r[ki]); const c=toNum(r[ci]); if(k!=null&&!isNaN(c)) map.set(k,c); }
+  return map;
+}
+
+function wireDrop(id,which){
+  const el=document.getElementById(id);
+  el.addEventListener("click",()=>{ const i=document.createElement("input"); i.type="file"; i.accept=".xlsx,.xls,.csv"; i.onchange=e=>{ if(e.target.files[0]) setDrop(which,e.target.files[0]); }; i.click(); });
+  el.addEventListener("dragover",e=>{ e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave",()=>el.classList.remove("over"));
+  el.addEventListener("drop",e=>{ e.preventDefault(); el.classList.remove("over"); if(e.dataTransfer.files[0]) setDrop(which,e.dataTransfer.files[0]); });
+}
+wireDrop("dropTransfer","transfer"); wireDrop("dropOrders","orders"); wireDrop("dropCost","cost");
+
+function showErr(msg){ const b=document.getElementById("errBox"); b.textContent=msg; b.classList.remove("hidden"); document.getElementById("result").classList.add("hidden"); }
+document.getElementById("btnRun").addEventListener("click",run);
+
+/* ---------- ประวัติ: ทั้งแบบเครื่องนี้ (localStorage) และแบบรวมศูนย์ (JSONP→Apps Script) ---------- */
+function getUser(){ return localStorage.getItem(UNAME_KEY)||""; }
+function setUser(n){ localStorage.setItem(UNAME_KEY,n); }
+function loadLocal(){ try{ return JSON.parse(localStorage.getItem(HKEY)||"[]"); }catch(e){ return []; } }
+function saveLocal(a){ try{ localStorage.setItem(HKEY,JSON.stringify(a)); }catch(e){} }
+function upsertLocal(rec){ const a=loadLocal(); const i=a.findIndex(x=>x.from===rec.from&&x.to===rec.to); if(i>=0)a[i]=rec; else a.push(rec); saveLocal(a); return a; }
+
+function jsonp(url){
+  return new Promise((res,rej)=>{
+    const cb="cb_"+Date.now()+"_"+Math.floor(Math.random()*1e6);
+    const s=document.createElement("script");
+    const t=setTimeout(()=>{ cleanup(); rej(new Error("timeout")); },20000);
+    function cleanup(){ clearTimeout(t); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } s.remove(); }
+    window[cb]=d=>{ cleanup(); res(d); };
+    s.onerror=()=>{ cleanup(); rej(new Error("network")); };
+    s.src=url+(url.includes("?")?"&":"?")+"callback="+cb;
+    document.body.appendChild(s);
+  });
+}
+function normRow(r){
+  return { from:r.from?String(r.from):"", to:r.to?String(r.to):"",
+    month:r.month?String(r.month):String(r.from||"").slice(0,7),
+    paid:+r.paid||0, lines:+r.lines||0, orders:+r.orders||0,
+    totalBase:+r.totalBase||0, totalCost:+r.totalCost||0,
+    hasCost:(r.hasCost===true||r.hasCost==="true"||r.hasCost==="1"||r.hasCost===1),
+    miss:+r.miss||0, by:r.by?String(r.by):"" };
+}
+async function fetchShared(){ const d=await jsonp(SHARED_URL.trim()+"?action=list"); if(d&&d.ok&&Array.isArray(d.rows)) return d.rows.map(normRow); throw new Error("bad"); }
+async function saveShared(rec){ const q=Object.entries(rec).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&"); const d=await jsonp(SHARED_URL.trim()+"?action=save&"+q); if(!(d&&d.ok)) throw new Error("save failed"); }
+
+function setupModeUI(){
+  const badge=document.getElementById("modeBadge"), hint=document.getElementById("histHint");
+  if(SHARED){
+    badge.textContent="รวมศูนย์ (ทีมเห็นร่วมกัน)"; badge.className="badge team";
+    document.getElementById("nameWrap").classList.remove("hidden");
+    document.getElementById("btnRefresh").style.display="";
+    document.getElementById("userName").value=getUser();
+    hint.textContent="ประวัติถูกบันทึกไว้ที่ฐานข้อมูลกลาง ทุกคนที่เปิดลิงก์เดียวกันจะเห็นเหมือนกัน";
+  }else{
+    badge.textContent="เฉพาะเครื่องนี้"; badge.className="badge local";
+    hint.textContent="ประวัติถูกจำไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (ดูไฟล์วิธีเอาขึ้นออนไลน์ ถ้าต้องการให้ทีมเห็นร่วมกัน)";
+  }
+}
+document.getElementById("btnSaveName").addEventListener("click",()=>{ const n=document.getElementById("userName").value.trim(); setUser(n); alert("บันทึกชื่อแล้ว: "+(n||"(ว่าง)")); });
+document.getElementById("btnRefresh").addEventListener("click",()=>loadHistoryUI());
+document.getElementById("btnClear").addEventListener("click",()=>{ if(confirm("ล้างประวัติที่จำไว้ในเบราว์เซอร์เครื่องนี้?\n(ไม่กระทบฐานข้อมูลกลางของทีม)")){ localStorage.removeItem(HKEY); if(!SHARED){ currentRows=[]; renderHistory(currentRows);} } });
+
+async function loadHistoryUI(){
+  if(SHARED){
+    try{ currentRows=await fetchShared(); saveLocal(currentRows); }
+    catch(e){ currentRows=loadLocal(); document.getElementById("histHint").textContent="⚠️ เชื่อมต่อฐานข้อมูลกลางไม่ได้ กำลังแสดงสำเนาที่บันทึกไว้ในเครื่อง (ลองกดรีเฟรช)"; }
+  }else{ currentRows=loadLocal(); }
+  renderHistory(currentRows);
+}
+function renderHistory(rows){
+  const sec=document.getElementById("historySec"), body=document.getElementById("historyBody");
+  sec.style.display="block";
+  if(!rows||!rows.length){ body.innerHTML="<div class='muted'>ยังไม่มีประวัติ — กดคำนวณสักสัปดาห์เพื่อเริ่มเก็บ</div>"; return; }
+  const groups={};
+  rows.forEach(r=>{ const m=r.month||(r.from||r.to||"").slice(0,7)||"ไม่ระบุ"; (groups[m]=groups[m]||[]).push(r); });
+  const months=Object.keys(groups).sort().reverse();
+  body.innerHTML=months.map(m=>{
+    const rs=groups[m].slice().sort((x,y)=>String(x.from).localeCompare(String(y.from)));
+    let tBase=0,tCost=0,tLines=0,tOrders=0,anyCost=false;
+    const trs=rs.map(r=>{
+      tBase+=r.totalBase||0; tCost+=r.totalCost||0; tLines+=r.lines||0; tOrders+=r.orders||0; if(r.hasCost)anyCost=true;
+      const byCell = SHARED ? `<td>${r.by||"-"}</td>` : "";
+      return `<tr><td>${r.from||"?"} – ${r.to||"?"}</td><td class='num'>${(r.lines||0).toLocaleString("th-TH")} / ${(r.orders||0).toLocaleString("th-TH")}</td><td class='num'>${fmt(r.totalBase)}</td><td class='num'>${r.hasCost?fmt(r.totalCost):"—"}</td>${byCell}</tr>`;
+    }).join("");
+    const byHead = SHARED ? "<th>โดย</th>" : "";
+    const byTot = SHARED ? "<td></td>" : "";
+    return `<div class="month">
+      <div class="mhead"><div><span class="mt">${m}</span> <span class="ms">(${rs.length} สัปดาห์)</span></div>
+        <button class="ghost sm" onclick="exportMonth('${m}')">ดาวน์โหลดสรุปเดือน</button></div>
+      <div class="tablewrap" style="margin:0;border:0;border-radius:0">
+      <table><thead><tr><th>สัปดาห์</th><th class='num'>จับคู่ (รายการ/ออเดอร์)</th><th class='num'>รวมราคาตั้งต้น</th><th class='num'>รวมต้นทุน</th>${byHead}</tr></thead>
+      <tbody>${trs}<tr class="mtotal"><td>รวมทั้งเดือน</td><td class='num'>${tLines.toLocaleString("th-TH")} / ${tOrders.toLocaleString("th-TH")}</td><td class='num'>${fmt(tBase)}</td><td class='num'>${anyCost?fmt(tCost):"—"}</td>${byTot}</tr></tbody></table></div>
+    </div>`;
+  }).join("");
+}
+function exportMonth(m){
+  const a=currentRows.filter(r=>(r.month||(r.from||"").slice(0,7))===m).sort((x,y)=>String(x.from).localeCompare(String(y.from)));
+  const head=["สัปดาห์ (จาก)","ถึง","จับคู่ (รายการ)","จับคู่ (ออเดอร์)","รวมราคาตั้งต้น","รวมต้นทุน","โอนเงินแล้ว","ไม่พบในไฟล์คำสั่งซื้อ"];
+  if(SHARED) head.push("โดย");
+  const aoa=[head];
+  let tB=0,tC=0,tL=0,tO=0;
+  a.forEach(r=>{ tB+=r.totalBase||0; tC+=r.totalCost||0; tL+=r.lines||0; tO+=r.orders||0;
+    const row=[r.from||"",r.to||"",r.lines||0,r.orders||0,r.totalBase||0,r.hasCost?(r.totalCost||0):"",r.paid||"",r.miss||0];
+    if(SHARED) row.push(r.by||""); aoa.push(row); });
+  aoa.push([]); const tot=["รวมทั้งเดือน","",tL,tO,tB,tC,"",""]; if(SHARED) tot.push(""); aoa.push(tot);
+  const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,m); XLSX.writeFile(wb,"สรุปเดือน_"+m+".xlsx");
+}
+window.exportMonth=exportMonth;
+
+/* ---------- คำนวณ ---------- */
+async function run(){
+  document.getElementById("errBox").classList.add("hidden");
+  try{
+    let sA=await readWB(fileTransfer), sB=await readWB(fileOrders);
+    let ordA=asOrders(sA), ordB=asOrders(sB);
+    let ordersParsed, paidSheets;
+    if(ordB){ ordersParsed=ordB; paidSheets=sA; }
+    else if(ordA){ ordersParsed=ordA; paidSheets=sB; }
+    else { showErr("ไม่พบคอลัมน์ \""+PRICE_COL+"\" ในไฟล์ใดเลย กรุณาตรวจสอบไฟล์คำสั่งซื้อทั้งหมด"); return; }
+
+    const paid=collectPaid(paidSheets);
+    if(paid.size===0){ showErr("ไม่พบคอลัมน์ \""+ORDER_COL+"\" ในไฟล์โอนเงิน"); return; }
+
+    const period=detectPeriod(paidSheets);
+    const H=ordersParsed.headers, oi=H.indexOf(ORDER_COL), pi=H.indexOf(PRICE_COL), qi=H.indexOf(QTY_COL);
+    const showIdx=SHOW_COLS.filter(c=>H.includes(c)).map(c=>({name:c,idx:H.indexOf(c)}));
+    const costMap=fileCost?buildCostMap():null;
+    const perUnit=document.querySelector('input[name="costmode"]:checked').value==="unit";
+
+    const matchedRows=[]; const matchedOrders=new Set();
+    let total=0,totalCost=0,noCostCount=0;
+    for(const r of ordersParsed.dataRows){
+      const on=norm(r[oi]); if(!on)continue;
+      if(paid.has(on)){
+        const base=toNum(r[pi])||0; const qty=(qi>=0?(toNum(r[qi])||1):1);
+        let unitCost=null,lineCost=null;
+        if(costMap){ const k=priceKey(r[pi]); if(k!=null&&costMap.has(k)){ unitCost=costMap.get(k); lineCost=perUnit?unitCost*qty:unitCost; totalCost+=lineCost; } else noCostCount++; }
+        matchedRows.push({r,base,qty,unitCost,lineCost}); matchedOrders.add(on); total+=base;
+      }
+    }
+    const allOrderNos=new Set(ordersParsed.dataRows.map(r=>norm(r[oi])).filter(Boolean));
+    let miss=0; for(const p of paid){ if(!allOrderNos.has(p)) miss++; }
+
+    const periodFrom=period&&period.from?period.from:null, periodTo=period&&period.to?period.to:null;
+    const fnameBase=periodFrom||periodTo ? ("ผลคำนวณต้นทุน_"+(periodFrom||"?")+"_ถึง_"+(periodTo||"?")) : ("ผลคำนวณต้นทุน_"+todayStr());
+    lastResult={ H, matchedRows, showIdx, total, totalCost, hasCost:!!costMap, fnameBase };
+
+    document.getElementById("periodLine").textContent = (periodFrom||periodTo) ? ("🗓️ ช่วงสัปดาห์: "+(periodFrom||"?")+" ถึง "+(periodTo||"?")) : "🗓️ ไม่พบช่วงวันที่ในไฟล์ (จะใช้วันที่วันนี้ตั้งชื่อไฟล์)";
+    document.getElementById("cPaid").textContent=paid.size.toLocaleString("th-TH");
+    document.getElementById("cMatched").textContent=matchedRows.length.toLocaleString("th-TH")+" / "+matchedOrders.size.toLocaleString("th-TH")+" ออเดอร์";
+    document.getElementById("cTotal").textContent=fmt(total);
+    document.getElementById("cMiss").textContent=miss.toLocaleString("th-TH");
+    document.getElementById("cCost").textContent=costMap?fmt(totalCost):"—";
+
+    const note=document.getElementById("noteBox");
+    if(miss>0){ note.classList.remove("hidden");
+      note.innerHTML="⚠️ มี <b>"+miss+"</b> คำสั่งซื้อที่โอนเงินแล้วแต่ไม่พบในไฟล์คำสั่งซื้อ — มักเกิดจากออเดอร์ถูกสั่งก่อนช่วงวันที่ของไฟล์คำสั่งซื้อ (Shopee โอนเงินหลังลูกค้าได้รับสินค้า) ถ้าต้องการต้นทุนครบทุกออเดอร์ ให้โหลดไฟล์คำสั่งซื้อย้อนหลังให้คลุมช่วงประมาณ 10–14 วันก่อนหน้าด้วย";
+    } else note.classList.add("hidden");
+    const cnote=document.getElementById("costNote");
+    if(costMap&&noCostCount>0){ cnote.classList.remove("hidden");
+      cnote.innerHTML="🏷️ มี <b>"+noCostCount+"</b> รายการที่จับคู่ออเดอร์ได้ แต่ไม่พบต้นทุนของราคาตั้งต้นนั้นในไฟล์ต้นทุน (แสดงเป็น \"—\")";
+    } else cnote.classList.add("hidden");
+
+    const numericName=n=>[PRICE_COL,"ราคาขาย",QTY_COL].includes(n);
+    const thead=document.querySelector("#tbl thead"), tbody=document.querySelector("#tbl tbody");
+    let headHtml="<tr>"+showIdx.map(c=>"<th class='"+(numericName(c.name)?"num":"")+"'>"+c.name+"</th>").join("");
+    if(costMap) headHtml+="<th class='num'>ต้นทุน/หน่วย</th><th class='num'>ต้นทุนรวม</th>";
+    thead.innerHTML=headHtml+"</tr>";
+    tbody.innerHTML=matchedRows.map(m=>{
+      let row="<tr>"+showIdx.map(c=>{ const num=numericName(c.name); let v=m.r[c.idx]; v=(v==null?"":v);
+        if(c.name===PRICE_COL||c.name==="ราคาขาย") v=fmt(toNum(v)||0);
+        return "<td class='"+(num?"num":"")+"'>"+String(v)+"</td>"; }).join("");
+      if(costMap){ if(m.unitCost==null) row+="<td class='num nocost'>—</td><td class='num nocost'>—</td>";
+        else row+="<td class='num'>"+fmt(m.unitCost)+"</td><td class='num'>"+fmt(m.lineCost)+"</td>"; }
+      return row+"</tr>";
+    }).join("");
+    document.getElementById("tblNote").textContent="แสดง "+matchedRows.length+" รายการที่จับคู่ได้"+(costMap?" • รวมต้นทุน "+fmt(totalCost)+" ฿":"");
+    document.getElementById("result").classList.remove("hidden");
+    document.getElementById("btnExport").classList.remove("hidden");
+
+    // บันทึกประวัติ
+    if(periodFrom||periodTo){
+      const rec={ from:periodFrom||"", to:periodTo||"", month:(periodFrom||periodTo).slice(0,7),
+        paid:paid.size, lines:matchedRows.length, orders:matchedOrders.size,
+        totalBase:Math.round(total*100)/100, totalCost:Math.round(totalCost*100)/100, hasCost:!!costMap, miss };
+      if(SHARED){
+        let by=getUser(); if(!by){ by=(prompt("ใส่ชื่อของคุณ (เพื่อบันทึกว่าใครคำนวณ):")||"").trim(); if(by) setUser(by); document.getElementById("userName").value=by; }
+        rec.by=by||"ไม่ระบุ";
+        try{ await saveShared(rec); }catch(e){ upsertLocal(rec); alert("บันทึกขึ้นฐานข้อมูลกลางไม่สำเร็จ (เครือข่าย) — เก็บสำเนาในเครื่องไว้แล้ว ลองกดรีเฟรชภายหลัง"); }
+        await loadHistoryUI();
+      }else{
+        currentRows=upsertLocal(rec); renderHistory(currentRows);
+      }
+    }
+  }catch(e){ showErr("เกิดข้อผิดพลาดในการอ่านไฟล์: "+e.message); }
+}
+
+document.getElementById("btnExport").addEventListener("click",()=>{
+  if(!lastResult) return;
+  const {H,matchedRows,showIdx,total,totalCost,hasCost,fnameBase}=lastResult;
+  const all=document.getElementById("optAll").checked;
+  const baseCols=all?H.map((h,i)=>({name:h,idx:i})):showIdx;
+  const header=[...baseCols.map(c=>c.name)]; if(hasCost) header.push("ต้นทุน/หน่วย","ต้นทุนรวม");
+  const aoa=[header];
+  for(const m of matchedRows){ const row=baseCols.map(c=>{ let v=m.r[c.idx]; return v==null?"":v; });
+    if(hasCost) row.push(m.unitCost==null?"":m.unitCost, m.lineCost==null?"":m.lineCost); aoa.push(row); }
+  aoa.push([]); const totalRow=baseCols.map(c=> c.name===PRICE_COL?total:""); totalRow[0]="รวม";
+  if(hasCost) totalRow.push("",totalCost); aoa.push(totalRow);
+  const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"จับคู่ได้"); XLSX.writeFile(wb,(fnameBase||"ผลคำนวณต้นทุน")+".xlsx");
+});
+
+setupModeUI();
+loadHistoryUI();
+</script>
+</body>
+</html>
