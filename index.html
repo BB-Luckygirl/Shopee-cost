@@ -99,7 +99,7 @@
       <div class="fname" id="nameCost"></div>
     </div>
   </div>
-  <div class="muted">เคล็ดลับ: ไม่ต้องกังวลว่าลากไฟล์โอนเงิน/คำสั่งซื้อผิดช่อง ระบบจะตรวจสอบและสลับให้อัตโนมัติ · ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ของคุณ ไม่ได้อัปโหลดขึ้นเซิร์ฟเวอร์</div>
+  <div class="muted">เคล็ดลับ: บนมือถือให้แตะที่กล่องเพื่อเลือกไฟล์ · ไม่ต้องกังวลว่าเลือกไฟล์โอนเงิน/คำสั่งซื้อผิดช่อง ระบบสลับให้อัตโนมัติ · ไฟล์ประมวลผลในเครื่องของคุณ ไม่ได้อัปโหลดขึ้นเซิร์ฟเวอร์</div>
 
   <div class="panel hidden" id="costPanel">
     <h3>🏷️ ตั้งค่าการจับคู่ต้นทุน</h3>
@@ -159,17 +159,23 @@
 <script>
 /* ===================================================================
    ตั้งค่าประวัติรวมศูนย์ (ทีมเห็นร่วมกัน) — ไม่บังคับ
-   วาง URL ของ Google Apps Script (ลงท้าย /exec) ระหว่างเครื่องหมายคำพูดด้านล่าง
-   ถ้าเว้นว่างไว้ = เก็บประวัติเฉพาะในเบราว์เซอร์เครื่องนี้ (ออฟไลน์)
-   วิธีสร้าง URL ดูในไฟล์ "วิธีเอาขึ้นออนไลน์.txt"
+   เลือกได้ 1 วิธี:
+   (1) Supabase (แนะนำ สำหรับใช้กับ Vercel / มือถือ) — ใส่ 2 ค่าด้านล่าง
+   (2) Google Apps Script — ใส่ SHARED_URL
+   ถ้าเว้นว่างทั้งหมด = เก็บประวัติเฉพาะในเบราว์เซอร์เครื่องนี้
+   วิธีตั้งค่าดูในไฟล์ "คู่มือ-Supabase-Vercel.txt"
 =================================================================== */
-const SHARED_URL = "";
+const SUPABASE_URL      = "https://ziiuvpvoakbokklhuhbe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppaXV2cHZvYWtib2trbGh1aGJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5MTc5OTksImV4cCI6MjA5NjQ5Mzk5OX0.R2Z4_E7n0O1njpOIP-v6ywHLds8RyE0Aos9-vTG6QOE";
+const SHARED_URL        = "";   // (ทางเลือก) URL ของ Google Apps Script ลงท้าย /exec
 /* =================================================================== */
 
 const ORDER_COL="หมายเลขคำสั่งซื้อ", PRICE_COL="ราคาตั้งต้น", QTY_COL="จำนวน";
 const SHOW_COLS=[ORDER_COL,"สถานะการสั่งซื้อ","ชื่อสินค้า","ชื่อตัวเลือก",PRICE_COL,"ราคาขาย",QTY_COL];
 const HKEY="shopee_cost_history_v1", UNAME_KEY="shopee_user_name";
-const SHARED = !!(SHARED_URL && SHARED_URL.trim());
+const PROVIDER = (SUPABASE_URL && SUPABASE_ANON_KEY) ? "supabase"
+               : (SHARED_URL && SHARED_URL.trim() ? "appsscript" : "local");
+const SHARED = PROVIDER !== "local";
 
 let fileTransfer=null, fileOrders=null, fileCost=null, lastResult=null, costSheet=null, currentRows=[];
 
@@ -265,7 +271,7 @@ wireDrop("dropTransfer","transfer"); wireDrop("dropOrders","orders"); wireDrop("
 function showErr(msg){ const b=document.getElementById("errBox"); b.textContent=msg; b.classList.remove("hidden"); document.getElementById("result").classList.add("hidden"); }
 document.getElementById("btnRun").addEventListener("click",run);
 
-/* ---------- ประวัติ: ทั้งแบบเครื่องนี้ (localStorage) และแบบรวมศูนย์ (JSONP→Apps Script) ---------- */
+/* ---------- ประวัติ: เครื่องนี้ (localStorage) / รวมศูนย์ (Supabase หรือ Apps Script) ---------- */
 function getUser(){ return localStorage.getItem(UNAME_KEY)||""; }
 function setUser(n){ localStorage.setItem(UNAME_KEY,n); }
 function loadLocal(){ try{ return JSON.parse(localStorage.getItem(HKEY)||"[]"); }catch(e){ return []; } }
@@ -292,8 +298,30 @@ function normRow(r){
     hasCost:(r.hasCost===true||r.hasCost==="true"||r.hasCost==="1"||r.hasCost===1),
     miss:+r.miss||0, by:r.by?String(r.by):"" };
 }
-async function fetchShared(){ const d=await jsonp(SHARED_URL.trim()+"?action=list"); if(d&&d.ok&&Array.isArray(d.rows)) return d.rows.map(normRow); throw new Error("bad"); }
-async function saveShared(rec){ const q=Object.entries(rec).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&"); const d=await jsonp(SHARED_URL.trim()+"?action=save&"+q); if(!(d&&d.ok)) throw new Error("save failed"); }
+// --- Supabase (REST) ---
+function sbBase(){ return SUPABASE_URL.replace(/\/$/,""); }
+function sbHeaders(extra){ return Object.assign({apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,"Content-Type":"application/json"}, extra||{}); }
+function sbToRow(d){ return normRow({from:d.week_from,to:d.week_to,month:d.month,paid:d.paid,lines:d.lines,orders:d.orders,totalBase:d.total_base,totalCost:d.total_cost,hasCost:d.has_cost,miss:d.miss,by:d.by_user}); }
+async function sbList(){
+  const r=await fetch(sbBase()+"/rest/v1/history?select=*&order=week_from.asc",{headers:sbHeaders()});
+  if(!r.ok) throw new Error("list "+r.status); return (await r.json()).map(sbToRow);
+}
+async function sbSave(rec){
+  const body=[{ week_from:rec.from, week_to:rec.to, month:rec.month, paid:rec.paid, lines:rec.lines, orders:rec.orders,
+    total_base:rec.totalBase, total_cost:rec.totalCost, has_cost:rec.hasCost, miss:rec.miss, by_user:rec.by, updated_at:new Date().toISOString() }];
+  const r=await fetch(sbBase()+"/rest/v1/history?on_conflict=week_from,week_to",
+    {method:"POST",headers:sbHeaders({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify(body)});
+  if(!r.ok) throw new Error("save "+r.status+" "+(await r.text()));
+}
+
+async function fetchShared(){
+  if(PROVIDER==="supabase") return await sbList();
+  const d=await jsonp(SHARED_URL.trim()+"?action=list"); if(d&&d.ok&&Array.isArray(d.rows)) return d.rows.map(normRow); throw new Error("bad");
+}
+async function saveShared(rec){
+  if(PROVIDER==="supabase") return await sbSave(rec);
+  const q=Object.entries(rec).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&"); const d=await jsonp(SHARED_URL.trim()+"?action=save&"+q); if(!(d&&d.ok)) throw new Error("save failed");
+}
 
 function setupModeUI(){
   const badge=document.getElementById("modeBadge"), hint=document.getElementById("histHint");
@@ -305,7 +333,7 @@ function setupModeUI(){
     hint.textContent="ประวัติถูกบันทึกไว้ที่ฐานข้อมูลกลาง ทุกคนที่เปิดลิงก์เดียวกันจะเห็นเหมือนกัน";
   }else{
     badge.textContent="เฉพาะเครื่องนี้"; badge.className="badge local";
-    hint.textContent="ประวัติถูกจำไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (ดูไฟล์วิธีเอาขึ้นออนไลน์ ถ้าต้องการให้ทีมเห็นร่วมกัน)";
+    hint.textContent="ประวัติถูกจำไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (ตั้งค่า Supabase เพื่อให้ทีมเห็นร่วมกัน)";
   }
 }
 document.getElementById("btnSaveName").addEventListener("click",()=>{ const n=document.getElementById("userName").value.trim(); setUser(n); alert("บันทึกชื่อแล้ว: "+(n||"(ว่าง)")); });
